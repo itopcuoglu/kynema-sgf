@@ -191,6 +191,12 @@ private:
     //! diffusion solve, 2: also restore after the nodal projection
     int m_keep_fringe_velocity{0};
 
+    //! Overset: subtract the domain mean of the nodal pressure after each
+    //! nodal projection. With overset, SGF takes its pressure level from the
+    //! fringe values the other solver sends, which takes its own from SGF; on a
+    //! fully periodic domain nothing anchors that level and it drifts.
+    bool m_pin_pressure_mean{false};
+
     // number of cells on all levels including covered cells
     amrex::Long m_cell_count{-1};
 

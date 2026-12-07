@@ -433,6 +433,22 @@ void incflo::ApplyProjection(
         }
     }
 
+    if (m_sim.has_overset() && m_pin_pressure_mean) {
+        // Mean over unique nodes of level 0 (periodic images counted once),
+        // removed from every level so the gradient is unchanged.
+        const auto& p0 = pressure(0);
+        const auto period = Geom(0).periodicity();
+        amrex::MultiFab ones(p0.boxArray(), p0.DistributionMap(), 1, 0);
+        ones.setVal(1.0_rt);
+        const amrex::Real count = ones.sum_unique(0, false, period);
+        const amrex::Real mean = p0.sum_unique(0, false, period) / count;
+        for (int lev = 0; lev <= finest_level; ++lev) {
+            pressure(lev).plus(-mean, 0, 1, pressure.num_grow()[0]);
+        }
+        amrex::Print() << "Overset: removed pressure mean " << mean
+                       << std::endl;
+    }
+
     // Determine if reference pressure should be added back
     if (m_reconstruct_true_pressure && time != 0.0_rt) {
         const auto& p0 = m_repo.get_field("reference_pressure");
