@@ -216,6 +216,33 @@ void incflo::ApplyPredictor(
             icns().fields().field.num_grow());
     }
 
+    // Overset: save the velocity received at fringe cells before the
+    // predictor resets it to the old state
+    std::unique_ptr<kynema_sgf::ScratchField> fringe_vel;
+    const bool keep_fringe = m_sim.has_overset() && m_keep_fringe_velocity > 0;
+    if (keep_fringe) {
+        fringe_vel = m_repo.create_scratch_field(
+            AMREX_SPACEDIM, 0, kynema_sgf::FieldLoc::CELL);
+        kynema_sgf::field_ops::copy(
+            *fringe_vel, velocity_new, 0, 0, AMREX_SPACEDIM, 0);
+    }
+    const auto restore_fringe = [&]() {
+        const auto& iblank = m_repo.get_int_field("iblank_cell");
+        for (int lev = 0; lev < m_repo.num_active_levels(); ++lev) {
+            const auto& v = velocity_new(lev).arrays();
+            const auto& s = (*fringe_vel)(lev).const_arrays();
+            const auto& ib = iblank(lev).const_arrays();
+            amrex::ParallelFor(
+                velocity_new(lev), amrex::IntVect(0), AMREX_SPACEDIM,
+                [=] AMREX_GPU_DEVICE(int nbx, int i, int j, int k, int n) {
+                    if (ib[nbx](i, j, k) == -1) {
+                        v[nbx](i, j, k, n) = s[nbx](i, j, k, n);
+                    }
+                });
+        }
+        amrex::Gpu::streamSynchronize();
+    };
+
     // *************************************************************************************
     // Compute viscosity / diffusive coefficients
     // *************************************************************************************
@@ -369,6 +396,10 @@ void incflo::ApplyPredictor(
     // Evaluate right hand side and store in velocity
     // *************************************************************************************
     icns().compute_predictor_rhs(m_diff_type);
+    if (keep_fringe) {
+        restore_fringe();
+        velocity_new.fillpatch(new_time);
+    }
 
     if (m_verbose > 2) {
         PrintMaxVelLocations("after predictor rhs");
@@ -410,6 +441,10 @@ void incflo::ApplyPredictor(
     ApplyProjection(
         (density_new).vec_const_ptrs(), new_time, m_time.delta_t(),
         incremental_projection);
+    if (keep_fringe && m_keep_fringe_velocity > 1) {
+        restore_fringe();
+        velocity_new.fillpatch(new_time);
+    }
 
     if (m_verbose > 2) {
         PrintMaxVelLocations("after nodal projection");

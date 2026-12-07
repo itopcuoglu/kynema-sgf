@@ -185,6 +185,12 @@ private:
     // Fixed point iterations every timestep
     int m_fixed_point_iterations{1};
 
+    //! Overset: keep the received velocity at fringe cells (iblank_cell ==
+    //! -1) instead of resetting it to the old state in the predictor.
+    //! 0: off (default), 1: restore after the predictor RHS, before the
+    //! diffusion solve, 2: also restore after the nodal projection
+    int m_keep_fringe_velocity{0};
+
     // number of cells on all levels including covered cells
     amrex::Long m_cell_count{-1};
 

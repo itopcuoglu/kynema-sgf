@@ -57,6 +57,7 @@ void incflo::ReadParameters()
 
         // Godunov-related flags
         pp.query("use_godunov", m_use_godunov);
+        pp.query("overset_keep_fringe_velocity", m_keep_fringe_velocity);
 
         // The default for diffusion_type is 1, i.e. the default m_diff_type is
         // DiffusionType::Crank_Nicolson
