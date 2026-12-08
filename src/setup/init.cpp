@@ -59,6 +59,7 @@ void incflo::ReadParameters()
         pp.query("use_godunov", m_use_godunov);
         pp.query("overset_keep_fringe_velocity", m_keep_fringe_velocity);
         pp.query("overset_pin_pressure_mean", m_pin_pressure_mean);
+        pp.query("project_velocity_increment", m_project_velocity_increment);
         pp.query(
             "overset_extrapolate_fringe_velocity",
             m_extrapolate_fringe_velocity);

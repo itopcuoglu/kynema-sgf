@@ -153,7 +153,9 @@ void incflo::ApplyProjection(
     // projects (U^*-U^n + dt Gp) rather than (U^* + dt Gp)
 
     bool proj_for_small_dt =
-        (time > 0.0_rt and m_time.delta_t() < 0.1_rt * m_time.delta_t_nm1());
+        (time > 0.0_rt and
+         (m_project_velocity_increment ||
+          m_time.delta_t() < 0.1_rt * m_time.delta_t_nm1()));
 
     if (m_verbose > 2) {
         if (proj_for_small_dt) {

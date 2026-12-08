@@ -203,6 +203,12 @@ private:
     //! u^{n-1} the value received on the previous step's first pass. The old
     //! state keeps the received u^n.
     bool m_extrapolate_fringe_velocity{false};
+
+    //! Always project (U* - U^n + dt Gp) instead of (U* + dt Gp), the form
+    //! otherwise used only when dt drops below 0.1 dt^{n-1}: the divergence
+    //! left in U^n by the approximate projection is then not projected
+    //! again, so it does not enter the pressure as div(U^n)/dt.
+    bool m_project_velocity_increment{false};
     amrex::Vector<std::unique_ptr<amrex::MultiFab>> m_fringe_vel_prev;
 
     // number of cells on all levels including covered cells
