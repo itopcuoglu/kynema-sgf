@@ -59,6 +59,13 @@ void incflo::ReadParameters()
         pp.query("use_godunov", m_use_godunov);
         pp.query("overset_keep_fringe_velocity", m_keep_fringe_velocity);
         pp.query("overset_pin_pressure_mean", m_pin_pressure_mean);
+        pp.query(
+            "overset_extrapolate_fringe_velocity",
+            m_extrapolate_fringe_velocity);
+        AMREX_ALWAYS_ASSERT_WITH_MESSAGE(
+            !m_extrapolate_fringe_velocity || m_keep_fringe_velocity > 0,
+            "incflo.overset_extrapolate_fringe_velocity needs "
+            "incflo.overset_keep_fringe_velocity > 0");
 
         // The default for diffusion_type is 1, i.e. the default m_diff_type is
         // DiffusionType::Crank_Nicolson

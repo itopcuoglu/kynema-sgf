@@ -197,6 +197,14 @@ private:
     //! fully periodic domain nothing anchors that level and it drifts.
     bool m_pin_pressure_mean{false};
 
+    //! Overset, with m_keep_fringe_velocity > 0: on the first outer pass of
+    //! a step, use 2 u^n - u^{n-1} at fringe cells for the new state (the
+    //! diffusion solve and the projection) instead of the received u^n, with
+    //! u^{n-1} the value received on the previous step's first pass. The old
+    //! state keeps the received u^n.
+    bool m_extrapolate_fringe_velocity{false};
+    amrex::Vector<std::unique_ptr<amrex::MultiFab>> m_fringe_vel_prev;
+
     // number of cells on all levels including covered cells
     amrex::Long m_cell_count{-1};
 

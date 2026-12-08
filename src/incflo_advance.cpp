@@ -225,6 +225,40 @@ void incflo::ApplyPredictor(
             AMREX_SPACEDIM, 0, kynema_sgf::FieldLoc::CELL);
         kynema_sgf::field_ops::copy(
             *fringe_vel, velocity_new, 0, 0, AMREX_SPACEDIM, 0);
+        // First outer pass: extrapolate the received u^n to n+1 with the
+        // value received on the previous step's first pass
+        if (m_extrapolate_fringe_velocity && fixed_point_iteration == 0) {
+            const auto& iblank = m_repo.get_int_field("iblank_cell");
+            const int nlev = m_repo.num_active_levels();
+            const bool have_prev =
+                (static_cast<int>(m_fringe_vel_prev.size()) == nlev);
+            if (!have_prev) {
+                m_fringe_vel_prev.resize(nlev);
+                for (int lev = 0; lev < nlev; ++lev) {
+                    m_fringe_vel_prev[lev] = std::make_unique<amrex::MultiFab>(
+                        velocity_new(lev).boxArray(),
+                        velocity_new(lev).DistributionMap(), AMREX_SPACEDIM, 0);
+                }
+            }
+            for (int lev = 0; lev < nlev; ++lev) {
+                const auto& s = (*fringe_vel)(lev).arrays();
+                const auto& q = m_fringe_vel_prev[lev]->arrays();
+                const auto& ib = iblank(lev).const_arrays();
+                amrex::ParallelFor(
+                    (*fringe_vel)(lev), amrex::IntVect(0), AMREX_SPACEDIM,
+                    [=] AMREX_GPU_DEVICE(int nbx, int i, int j, int k, int n) {
+                        if (ib[nbx](i, j, k) == -1) {
+                            const amrex::Real r = s[nbx](i, j, k, n);
+                            if (have_prev) {
+                                s[nbx](i, j, k, n) =
+                                    2.0_rt * r - q[nbx](i, j, k, n);
+                            }
+                            q[nbx](i, j, k, n) = r;
+                        }
+                    });
+            }
+            amrex::Gpu::streamSynchronize();
+        }
     }
     const auto restore_fringe = [&]() {
         const auto& iblank = m_repo.get_int_field("iblank_cell");
