@@ -487,6 +487,7 @@ void incflo::init_physics_and_pde()
         AMREX_ALWAYS_ASSERT_WITH_MESSAGE(
             m_fixed_point_iterations > 0,
             "The number of fixed point iterations cannot be less than 1");
+        pp.query("incremental_projection", m_incremental_projection);
     }
 
     auto& pde_mgr = m_sim.pde_manager();

@@ -65,7 +65,7 @@ void incflo::advance(const int fixed_point_iteration)
         prepare_time_step();
     }
 
-    ApplyPredictor(false, fixed_point_iteration);
+    ApplyPredictor(m_incremental_projection, fixed_point_iteration);
 
     if (!m_use_godunov) {
         AMREX_ALWAYS_ASSERT_WITH_MESSAGE(

@@ -185,6 +185,11 @@ private:
     // Fixed point iterations every timestep
     int m_fixed_point_iterations{1};
 
+    //! Project in delta form in the predictor: solve for the pressure
+    //! increment and add it to the old pressure, instead of solving for the
+    //! new pressure directly (input incflo.incremental_projection)
+    bool m_incremental_projection{false};
+
     //! Overset: keep the received velocity at fringe cells (iblank_cell ==
     //! -1) instead of resetting it to the old state in the predictor.
     //! 0: off (default), 1: restore after the predictor RHS, before the
