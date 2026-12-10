@@ -209,7 +209,11 @@ private:
     //! left in U^n by the approximate projection is then not projected
     //! again, so it does not enter the pressure as div(U^n)/dt.
     bool m_project_velocity_increment{false};
-    amrex::Vector<std::unique_ptr<amrex::MultiFab>> m_fringe_vel_prev;
+    //! Velocity received at fringe cells on the previous step's first pass
+    //! (components 0..2) and a flag (last component, 1 once it holds data).
+    //! Checkpointed, so that a restarted run extrapolates its first step as
+    //! a continuous run would.
+    kynema_sgf::Field* m_fringe_vel_prev{nullptr};
 
     // number of cells on all levels including covered cells
     amrex::Long m_cell_count{-1};

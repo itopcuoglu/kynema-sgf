@@ -515,6 +515,14 @@ void incflo::init_physics_and_pde()
     }
     m_sim.create_turbulence_model();
 
+    if (m_extrapolate_fringe_velocity) {
+        // Zero on allocation: the flag reads "no history" on a fresh start
+        // and when restarting from a checkpoint without this field
+        m_fringe_vel_prev = &m_repo.declare_field(
+            "overset_fringe_velocity_prev", AMREX_SPACEDIM + 1, 0, 1);
+        m_sim.io_manager().register_restart_var(m_fringe_vel_prev->name());
+    }
+
     // Initialize the refinement criteria
     m_mesh_refiner->initialize();
 

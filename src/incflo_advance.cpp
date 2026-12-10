@@ -230,24 +230,19 @@ void incflo::ApplyPredictor(
         if (m_extrapolate_fringe_velocity && fixed_point_iteration == 0) {
             const auto& iblank = m_repo.get_int_field("iblank_cell");
             const int nlev = m_repo.num_active_levels();
-            const bool have_prev =
-                (static_cast<int>(m_fringe_vel_prev.size()) == nlev);
-            if (!have_prev) {
-                m_fringe_vel_prev.resize(nlev);
-                for (int lev = 0; lev < nlev; ++lev) {
-                    m_fringe_vel_prev[lev] = std::make_unique<amrex::MultiFab>(
-                        velocity_new(lev).boxArray(),
-                        velocity_new(lev).DistributionMap(), AMREX_SPACEDIM, 0);
-                }
-            }
+            constexpr int iflag = AMREX_SPACEDIM;
             for (int lev = 0; lev < nlev; ++lev) {
                 const auto& s = (*fringe_vel)(lev).arrays();
-                const auto& q = m_fringe_vel_prev[lev]->arrays();
+                const auto& q = (*m_fringe_vel_prev)(lev).arrays();
                 const auto& ib = iblank(lev).const_arrays();
                 amrex::ParallelFor(
-                    (*fringe_vel)(lev), amrex::IntVect(0), AMREX_SPACEDIM,
-                    [=] AMREX_GPU_DEVICE(int nbx, int i, int j, int k, int n) {
-                        if (ib[nbx](i, j, k) == -1) {
+                    (*fringe_vel)(lev),
+                    [=] AMREX_GPU_DEVICE(int nbx, int i, int j, int k) {
+                        if (ib[nbx](i, j, k) != -1) {
+                            return;
+                        }
+                        const bool have_prev = q[nbx](i, j, k, iflag) > 0.5_rt;
+                        for (int n = 0; n < AMREX_SPACEDIM; ++n) {
                             const amrex::Real r = s[nbx](i, j, k, n);
                             if (have_prev) {
                                 s[nbx](i, j, k, n) =
@@ -255,6 +250,7 @@ void incflo::ApplyPredictor(
                             }
                             q[nbx](i, j, k, n) = r;
                         }
+                        q[nbx](i, j, k, iflag) = 1.0_rt;
                     });
             }
             amrex::Gpu::streamSynchronize();
