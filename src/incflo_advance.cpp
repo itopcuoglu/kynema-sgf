@@ -227,7 +227,7 @@ void incflo::ApplyPredictor(
             *fringe_vel, velocity_new, 0, 0, AMREX_SPACEDIM, 0);
         // First outer pass: extrapolate the received u^n to n+1 with the
         // value received on the previous step's first pass
-        if (m_extrapolate_fringe_velocity && fixed_point_iteration == 0) {
+        if (m_extrapolate_fringe_velocity == 1 && fixed_point_iteration == 0) {
             const auto& iblank = m_repo.get_int_field("iblank_cell");
             const int nlev = m_repo.num_active_levels();
             constexpr int iflag = AMREX_SPACEDIM;
@@ -251,6 +251,49 @@ void incflo::ApplyPredictor(
                             q[nbx](i, j, k, n) = r;
                         }
                         q[nbx](i, j, k, iflag) = 1.0_rt;
+                    });
+            }
+            amrex::Gpu::streamSynchronize();
+        }
+        // Mode 2: keep the values received on every pass; on the first pass
+        // of a step, shift the history and extrapolate from the last-pass
+        // values of the previous two steps
+        if (m_extrapolate_fringe_velocity == 2) {
+            const auto& iblank = m_repo.get_int_field("iblank_cell");
+            const int nlev = m_repo.num_active_levels();
+            const bool first_pass = (fixed_point_iteration == 0);
+            constexpr int nb = AMREX_SPACEDIM + 1;
+            constexpr int iflag = AMREX_SPACEDIM;
+            for (int lev = 0; lev < nlev; ++lev) {
+                const auto& s = (*fringe_vel)(lev).arrays();
+                const auto& h = (*m_fringe_vel_hist)(lev).arrays();
+                const auto& ib = iblank(lev).const_arrays();
+                amrex::ParallelFor(
+                    (*fringe_vel)(lev),
+                    [=] AMREX_GPU_DEVICE(int nbx, int i, int j, int k) {
+                        const auto& hh = h[nbx];
+                        if (first_pass) {
+                            for (int n = 0; n < nb; ++n) {
+                                hh(i, j, k, 2 * nb + n) = hh(i, j, k, nb + n);
+                                hh(i, j, k, nb + n) = hh(i, j, k, n);
+                            }
+                            hh(i, j, k, iflag) = 0.0_rt;
+                        }
+                        if (ib[nbx](i, j, k) != -1) {
+                            return;
+                        }
+                        const bool have_hist =
+                            hh(i, j, k, nb + iflag) > 0.5_rt &&
+                            hh(i, j, k, 2 * nb + iflag) > 0.5_rt;
+                        for (int n = 0; n < AMREX_SPACEDIM; ++n) {
+                            hh(i, j, k, n) = s[nbx](i, j, k, n);
+                            if (first_pass && have_hist) {
+                                s[nbx](i, j, k, n) =
+                                    2.0_rt * hh(i, j, k, nb + n) -
+                                    hh(i, j, k, 2 * nb + n);
+                            }
+                        }
+                        hh(i, j, k, iflag) = 1.0_rt;
                     });
             }
             amrex::Gpu::streamSynchronize();

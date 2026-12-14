@@ -67,6 +67,10 @@ void incflo::ReadParameters()
             !m_extrapolate_fringe_velocity || m_keep_fringe_velocity > 0,
             "incflo.overset_extrapolate_fringe_velocity needs "
             "incflo.overset_keep_fringe_velocity > 0");
+        AMREX_ALWAYS_ASSERT_WITH_MESSAGE(
+            m_extrapolate_fringe_velocity >= 0 &&
+                m_extrapolate_fringe_velocity <= 2,
+            "incflo.overset_extrapolate_fringe_velocity must be 0, 1 or 2");
 
         // The default for diffusion_type is 1, i.e. the default m_diff_type is
         // DiffusionType::Crank_Nicolson

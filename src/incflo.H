@@ -207,7 +207,13 @@ private:
     //! diffusion solve and the projection) instead of the received u^n, with
     //! u^{n-1} the value received on the previous step's first pass. The old
     //! state keeps the received u^n.
-    bool m_extrapolate_fringe_velocity{false};
+    //! 0: off (default); 1: as above; 2: extrapolate from the values received
+    //! on the last pass of the previous two steps instead (see
+    //! m_fringe_vel_hist). With a moving mesh the first pass receives u^n
+    //! from donor nodes that have already moved, i.e. shifted by one step of
+    //! motion, while the last pass of a step receives values solved at the
+    //! donors' current positions; SGF's fringe cells do not move.
+    int m_extrapolate_fringe_velocity{0};
 
     //! Always project (U* - U^n + dt Gp) instead of (U* + dt Gp), the form
     //! otherwise used only when dt drops below 0.1 dt^{n-1}: the divergence
@@ -219,6 +225,12 @@ private:
     //! Checkpointed, so that a restarted run extrapolates its first step as
     //! a continuous run would.
     kynema_sgf::Field* m_fringe_vel_prev{nullptr};
+    //! For m_extrapolate_fringe_velocity = 2: three blocks of the velocity
+    //! received at fringe cells and a flag (1 once it holds data), each
+    //! AMREX_SPACEDIM + 1 components: block 0 the latest pass of the current
+    //! step, block 1 the last pass of the previous step, block 2 the last
+    //! pass of the step before. Checkpointed.
+    kynema_sgf::Field* m_fringe_vel_hist{nullptr};
 
     // number of cells on all levels including covered cells
     amrex::Long m_cell_count{-1};
