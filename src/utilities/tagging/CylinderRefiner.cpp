@@ -2,6 +2,8 @@
 #include "AMReX_ParmParse.H"
 #include "AMReX_REAL.H"
 
+#include <cmath>
+
 using namespace amrex::literals;
 
 // Adapted from OpenFOAM/src/meshTools/sets/cellSources/cylinderAnnulusToCell
@@ -42,8 +44,18 @@ CylinderRefiner::CylinderRefiner(
 
     // Define the bounding box around the cylinder
     const auto axis = m_end - m_start;
-    const auto proj =
-        m_outer_radius * sqrt(vs::Vector::one() - axis * axis / mag_sqr(axis));
+    // Radial half-extent per direction, R sqrt(1 - a_i^2 / |a|^2). Clamp the
+    // argument: for an axis along a coordinate direction it is 0, and with
+    // value-unsafe floating point (e.g. the Intel compilers' default) it can
+    // round to a small negative number, the sqrt gives NaN and the bounding
+    // box, and with it all tagging by this shape, is lost
+    const auto magax = mag_sqr(axis);
+    vs::Vector proj;
+    for (int i = 0; i < AMREX_SPACEDIM; ++i) {
+        proj[i] = m_outer_radius *
+                  std::sqrt(amrex::max<amrex::Real>(
+                      0.0_rt, 1.0_rt - (axis[i] * axis[i] / magax)));
+    }
     const amrex::Real search_fraction = 0.05_rt;
     const auto search_radius = (1.0_rt + search_fraction) * proj;
     const auto sm = m_start - search_radius;
